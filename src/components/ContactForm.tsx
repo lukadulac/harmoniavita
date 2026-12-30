@@ -16,6 +16,8 @@ interface FormData {
 
 type SubmitStatus = "success" | "error" | null;
 
+const DEFAULT_ERROR = "Slanje poruke nije uspelo. Molimo pokušajte ponovo.";
+
 // Separate component for the form that uses useSearchParams
 const ContactForm: React.FC = () => {
 	const [formData, setFormData] = useState<FormData>({
@@ -26,6 +28,8 @@ const ContactForm: React.FC = () => {
 	});
 	const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 	const [submitStatus, setSubmitStatus] = useState<SubmitStatus>(null);
+	const [errorMessage, setErrorMessage] = useState<string>(DEFAULT_ERROR);
+	const [hvExtra, setHvExtra] = useState<string>("");
 	const searchParams = useSearchParams();
 
 	useEffect(() => {
@@ -59,6 +63,7 @@ const ContactForm: React.FC = () => {
 		e.preventDefault();
 		setIsSubmitting(true);
 		setSubmitStatus(null);
+		setErrorMessage(DEFAULT_ERROR);
 
 		const selectedPsych = psychologists.find(
 			(p) => p.name === formData.psychologist
@@ -75,6 +80,7 @@ const ContactForm: React.FC = () => {
 					from: formData.email,
 					senderName: formData.name,
 					message: formData.message,
+					hvExtra,
 				}),
 			});
 
@@ -82,6 +88,10 @@ const ContactForm: React.FC = () => {
 				setSubmitStatus("success");
 				setFormData({ psychologist: "", name: "", email: "", message: "" });
 			} else {
+				if (response.status === 429) {
+					const data = await response.json();
+					setErrorMessage(data.error);
+				}
 				setSubmitStatus("error");
 			}
 		} catch (error) {
@@ -113,7 +123,10 @@ const ContactForm: React.FC = () => {
 					</button>
 				</div>
 			) : (
-				<form onSubmit={handleSubmit} className="space-y-4 sm:space-y-6">
+				<form
+					onSubmit={handleSubmit}
+					className="relative space-y-4 sm:space-y-6"
+				>
 					<div>
 						<label className="block text-sm font-medium text-slate-700 mb-2">
 							Izaberite Psihoterapeuta *
@@ -178,7 +191,7 @@ const ContactForm: React.FC = () => {
 
 					{submitStatus === "error" && (
 						<div className="bg-red-50 border border-red-200 text-red-700 px-3 sm:px-4 py-2.5 sm:py-3 rounded-lg text-sm sm:text-base">
-							Slanje poruke nije uspelo. Molimo pokušajte ponovo.
+							{errorMessage}
 						</div>
 					)}
 
@@ -199,6 +212,23 @@ const ContactForm: React.FC = () => {
 							</>
 						)}
 					</button>
+
+					{/* Bot trap: off screen and skipped by keyboard and screen readers */}
+					<div
+						aria-hidden="true"
+						className="absolute left-[-9999px] h-px w-px overflow-hidden"
+					>
+						<label htmlFor="hvExtra">Ostavite prazno</label>
+						<input
+							id="hvExtra"
+							type="text"
+							name="hvExtra"
+							value={hvExtra}
+							onChange={(e) => setHvExtra(e.target.value)}
+							tabIndex={-1}
+							autoComplete="off"
+						/>
+					</div>
 				</form>
 			)}
 		</div>
