@@ -2,7 +2,7 @@
 import { MetadataRoute } from 'next';
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = 'https://harmoniavita.com';
+  const baseUrl = 'https://www.harmonijavita.com';
 
   return [
     {

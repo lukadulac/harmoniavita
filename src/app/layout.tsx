@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -34,7 +35,7 @@ export const metadata: Metadata = {
 	},
 	metadataBase: new URL("https://www.harmonijavita.com"),
 	alternates: {
-		canonical: "/",
+		canonical: "./",
 	},
 	openGraph: {
 		title: "HarmonijaVita - Stručna podrška za rast i razvoj",
@@ -105,6 +106,7 @@ export default function RootLayout({
 				<Header />
 				<main className="min-h-screen">{children}</main>
 				<Footer />
+				<Analytics />
 			</body>
 		</html>
 	);
