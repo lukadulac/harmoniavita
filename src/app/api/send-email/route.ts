@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Resend } from "resend";
 import { psychologists } from "@/lib/psychologists";
+import { isRateLimited } from "@/lib/rateLimit";
 
 const DEFAULT_FROM = "HarmonijaVita sajt <kontakt@harmonijavita.com>";
 const EMAIL_REGEX = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
@@ -123,6 +124,23 @@ export async function POST(request: NextRequest) {
 	}
 	if (senderName.length > MAX_NAME || message.length > MAX_MESSAGE) {
 		return badRequest("Ime ili poruka su predugački");
+	}
+
+	// Hidden field that people never see. Answer with an error, not a fake
+	// success, so a real inquiry is never lost silently.
+	if (asText(body?.hvExtra)) {
+		console.warn("Contact form: blocked by the hidden field");
+		return badRequest("Slanje poruke nije uspelo. Molimo pokušajte ponovo.");
+	}
+
+	const ip =
+		request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
+	if (isRateLimited(ip)) {
+		console.warn("Contact form: rate limit reached");
+		return NextResponse.json(
+			{ error: "Poslali ste previše poruka. Pokušajte ponovo za 10 minuta." },
+			{ status: 429 }
+		);
 	}
 
 	const apiKey = process.env.RESEND_API_KEY;
