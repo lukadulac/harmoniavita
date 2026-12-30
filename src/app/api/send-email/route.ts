@@ -1,132 +1,89 @@
-import nodemailer from "nodemailer";
 import { NextRequest, NextResponse } from "next/server";
+import { Resend } from "resend";
+import { psychologists } from "@/lib/psychologists";
 
-interface EmailRequest {
-    to: string;
-    contactName: string;
-    from: string;
-    senderName: string;
-    message: string;
-}
+const DEFAULT_FROM = "HarmonijaVita sajt <kontakt@harmonijavita.com>";
+const EMAIL_REGEX = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
+const MAX_NAME = 100;
+const MAX_EMAIL = 254;
+const MAX_MESSAGE = 5000;
+
+const asText = (value: unknown) =>
+	typeof value === "string" ? value.trim() : "";
+
+const escapeHtml = (value: string) =>
+	value
+		.replace(/&/g, "&amp;")
+		.replace(/</g, "&lt;")
+		.replace(/>/g, "&gt;")
+		.replace(/"/g, "&quot;")
+		.replace(/'/g, "&#39;");
+
+const badRequest = (error: string) =>
+	NextResponse.json({ error }, { status: 400 });
 
 export async function POST(request: NextRequest) {
-    try {
-        const body: EmailRequest = await request.json();
-        const { to, contactName, from, senderName, message } = body;
+	let body: Record<string, unknown> | null;
+	try {
+		body = await request.json();
+	} catch {
+		return badRequest("Neispravan zahtev");
+	}
 
-        // Validate required fields
-        if (!to || !contactName || !from || !senderName || !message) {
-            return NextResponse.json(
-                { error: "Unesite sva obavezna polja" },
-                { status: 400 }
-            );
-        }
+	// The browser only picks who to contact; the address is looked up here so
+	// the form cannot be used to send mail to arbitrary recipients.
+	const recipient = psychologists.find((p) => p.id === body?.psychologistId);
+	const senderName = asText(body?.senderName).replace(/\s+/g, " ");
+	const from = asText(body?.from);
+	const message = asText(body?.message);
 
-        // Validate email format
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if (!emailRegex.test(from) || !emailRegex.test(to)) {
-            return NextResponse.json(
-                { error: "Invalid email format" },
-                { status: 400 }
-            );
-        }
+	if (!recipient || !senderName || !from || !message) {
+		return badRequest("Unesite sva obavezna polja");
+	}
+	if (from.length > MAX_EMAIL || !EMAIL_REGEX.test(from)) {
+		return badRequest("Neispravna email adresa");
+	}
+	if (senderName.length > MAX_NAME || message.length > MAX_MESSAGE) {
+		return badRequest("Ime ili poruka su predugački");
+	}
 
-        // Create transporter with your email service
-        const transporter = nodemailer.createTransport({
-            host: process.env.SMTP_HOST, // e.g., "smtp.gmail.com"
-            port: parseInt(process.env.SMTP_PORT || "587"),
-            secure: process.env.SMTP_SECURE === "true", // true for 465, false for other ports
-            auth: {
-                user: process.env.SMTP_USER, // Your email address
-                pass: process.env.SMTP_PASS, // Your email password or app password
-            },
-        });
+	const apiKey = process.env.RESEND_API_KEY;
+	if (!apiKey) {
+		console.error("Contact form: RESEND_API_KEY is not set");
+		return NextResponse.json(
+			{ error: "Slanje poruke nije uspelo" },
+			{ status: 500 }
+		);
+	}
 
-        // Send email
-        const info = await transporter.sendMail({
-            from: `"Contact Form" <${process.env.SMTP_USER}>`,
-            to: to,
-            replyTo: from,
-            subject: `New Contact Form: ${senderName}`,
-            html: `
-        <!DOCTYPE html>
-        <html>
-          <head>
-            <style>
-              body {
-                font-family: Arial, sans-serif;
-                line-height: 1.6;
-                color: #333;
-              }
-              .container {
-                max-width: 600px;
-                margin: 0 auto;
-                padding: 20px;
-              }
-              .header {
-                background-color: #1e293b;
-                color: white;
-                padding: 20px;
-                border-radius: 8px 8px 0 0;
-              }
-              .content {
-                background-color: #f8fafc;
-                padding: 20px;
-                border-radius: 0 0 8px 8px;
-              }
-              .field {
-                margin-bottom: 15px;
-              }
-              .label {
-                font-weight: bold;
-                color: #64748b;
-              }
-              .message-box {
-                background-color: white;
-                padding: 15px;
-                border-radius: 6px;
-                border-left: 4px solid #3b82f6;
-                margin-top: 10px;
-              }
-            </style>
-          </head>
-          <body>
-            <div class="container">
-              <div class="header">
-                <h2 style="margin: 0;">Poruka za ${contactName}</h2>
-              </div>
-              <div class="content">
-                <div class="field">
-                  <span class="label">From:</span> ${senderName}
-                </div>
-                <div class="field">
-                  <span class="label">Email:</span> ${from}
-                </div>
-                
-                <div class="field">
-                  <span class="label">Message:</span>
-                  <div class="message-box">
-                    ${message.replace(/\n/g, "<br>")}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </body>
-        </html>
-      `,
-        });
+	try {
+		// Resend reports API failures in `error` instead of throwing.
+		const { data, error } = await new Resend(apiKey).emails.send({
+			from: process.env.CONTACT_FROM || DEFAULT_FROM,
+			to: recipient.email,
+			bcc: process.env.CONTACT_BCC || undefined,
+			replyTo: from,
+			subject: `Novi upit sa sajta HarmonijaVita – ${senderName}`,
+			text: `Poruka za: ${recipient.name}\nIme: ${senderName}\nEmail: ${from}\n\n${message}\n\nZa odgovor klijentu kliknite „Odgovori“ (Reply).`,
+			html: `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#333;max-width:600px">
+<p><strong>Poruka za:</strong> ${escapeHtml(recipient.name)}<br>
+<strong>Ime:</strong> ${escapeHtml(senderName)}<br>
+<strong>Email:</strong> ${escapeHtml(from)}</p>
+<p>${escapeHtml(message).replace(/\r?\n/g, "<br>")}</p>
+<p style="color:#64748b;font-size:13px">Za odgovor klijentu kliknite „Odgovori“ (Reply).</p>
+</div>`,
+		});
 
-        return NextResponse.json(
-            { success: true, messageId: info.messageId },
-            { status: 200 }
-        );
-    } catch (error) {
-        console.error("Error sending email:", error);
-        return NextResponse.json(
-            {
-                error: error instanceof Error ? error.message : "Failed to send email",
-            },
-            { status: 500 }
-        );
-    }
+		if (error) {
+			throw new Error(`${error.name}: ${error.message}`);
+		}
+
+		return NextResponse.json({ success: true, messageId: data?.id });
+	} catch (error) {
+		console.error("Contact form: sending failed:", error);
+		return NextResponse.json(
+			{ error: "Slanje poruke nije uspelo" },
+			{ status: 502 }
+		);
+	}
 }

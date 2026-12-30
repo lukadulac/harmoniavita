@@ -1,12 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import { ChevronDown, Check } from "lucide-react";
-
-interface Psychologist {
-	id: number;
-	name: string;
-	email: string;
-	phone: string;
-}
+import type { Psychologist } from "@/lib/psychologists";
 
 interface CustomDropdownProps {
 	psychologists: Psychologist[];

@@ -3,15 +3,9 @@ import React from "react";
 import { useState } from "react";
 import { Send, Loader2, CheckCircle } from "lucide-react";
 import DropDownSelect from "@/components/DropDownSelect";
+import { psychologists } from "@/lib/psychologists";
 import { useSearchParams } from "next/navigation";
 import { useEffect } from "react";
-
-interface Psychologist {
-	id: number;
-	name: string;
-	email: string;
-	phone: string;
-}
 
 interface FormData {
 	psychologist: string;
@@ -21,21 +15,6 @@ interface FormData {
 }
 
 type SubmitStatus = "success" | "error" | null;
-
-const psychologists: Psychologist[] = [
-	{
-		id: 1,
-		name: "Mirjana Pajić",
-		email: "mirjanapajic40@gmail.com",
-		phone: "+381 064 123 4567",
-	},
-	{
-		id: 2,
-		name: "Svetlana Belančić",
-		email: "svetlanabelancic@gmail.com",
-		phone: "+381 064 123 4568",
-	},
-];
 
 // Separate component for the form that uses useSearchParams
 const ContactForm: React.FC = () => {
@@ -92,16 +71,12 @@ const ContactForm: React.FC = () => {
 					"Content-Type": "application/json",
 				},
 				body: JSON.stringify({
-					to: selectedPsych?.email,
-					contactName: selectedPsych?.name,
+					psychologistId: selectedPsych?.id,
 					from: formData.email,
 					senderName: formData.name,
 					message: formData.message,
 				}),
 			});
-
-			const responseData = await response.json();
-			console.log("Response:", responseData);
 
 			if (response.ok) {
 				setSubmitStatus("success");
