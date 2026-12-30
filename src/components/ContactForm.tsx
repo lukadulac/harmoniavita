@@ -127,22 +127,6 @@ const ContactForm: React.FC = () => {
 					onSubmit={handleSubmit}
 					className="relative space-y-4 sm:space-y-6"
 				>
-					{/* Bot trap: off screen and skipped by keyboard and screen readers */}
-					<div
-						aria-hidden="true"
-						className="absolute left-[-9999px] h-px w-px overflow-hidden"
-					>
-						<label htmlFor="hvExtra">Ostavite prazno</label>
-						<input
-							id="hvExtra"
-							type="text"
-							name="hvExtra"
-							value={hvExtra}
-							onChange={(e) => setHvExtra(e.target.value)}
-							tabIndex={-1}
-							autoComplete="off"
-						/>
-					</div>
 					<div>
 						<label className="block text-sm font-medium text-slate-700 mb-2">
 							Izaberite Psihoterapeuta *
@@ -228,6 +212,23 @@ const ContactForm: React.FC = () => {
 							</>
 						)}
 					</button>
+
+					{/* Bot trap: off screen and skipped by keyboard and screen readers */}
+					<div
+						aria-hidden="true"
+						className="absolute left-[-9999px] h-px w-px overflow-hidden"
+					>
+						<label htmlFor="hvExtra">Ostavite prazno</label>
+						<input
+							id="hvExtra"
+							type="text"
+							name="hvExtra"
+							value={hvExtra}
+							onChange={(e) => setHvExtra(e.target.value)}
+							tabIndex={-1}
+							autoComplete="off"
+						/>
+					</div>
 				</form>
 			)}
 		</div>
